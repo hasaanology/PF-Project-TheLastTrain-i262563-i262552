@@ -1,0 +1,6 @@
+*.o
+*.exe
+last_train
+.DS_Store
+Thumbs.db
+out/*_run*.txt

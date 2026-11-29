@@ -54,23 +54,11 @@ Ensure you execute the binary from the repository root so relative paths (`./dat
 
 ---
 
-## 5. Verifying Deterministic Execution
+## 5. Verifying Deterministic Execution *(Bash / WSL / Git Bash)*
 Because the simulation uses zero random number generation and zero clock dependencies, feeding the exact same command sequence into the program produces byte-identical resource states and output logs every run.
 
-1. Prepare or select a deterministic command file in `./data/` (e.g., `./data/test_win.txt`).
+1. Select a deterministic command script in `./data/` (e.g., `./data/commands.txt`).
 2. Execute Run 1 and back up the generated outputs:
    ```bash
-   ./last_train < data/test_win.txt
+   ./last_train < data/commands.txt
    cp out/game_summary.txt out/summary_run1.txt
-   cp out/savegame.txt out/save_run1.txt
-   ```
-3. Execute Run 2 with the exact same input file:
-   ```bash
-   ./last_train < data/test_win.txt
-   ```
-4. Compare both runs to confirm 100% identical state transitions and final metrics:
-   ```bash
-   diff -u out/summary_run1.txt out/game_summary.txt
-   diff -u out/save_run1.txt out/savegame.txt
-   ```
-   *(No output from `diff` confirms exact determinism.)*
