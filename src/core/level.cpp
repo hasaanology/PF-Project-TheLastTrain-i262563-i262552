@@ -4,7 +4,6 @@
 #include <fstream>
 #include <string>
 #include <cctype>
-#include <climits>
 using namespace std;
 
 bool loadBuildingMap(const char* filename,
@@ -266,11 +265,9 @@ char expectedEntities[NUM_FLOORS][ROOMS_PER_FLOOR][MAX_ENTITIES_PER_ROOM] =
             // Check whether this line contains room labels
             if (foundRooms > 0)
             {
-                // All four room labels must be present
                 if (foundRooms != ROOMS_PER_FLOOR)
                 {
-                    buildingFile.close();
-                    return false;
+                    continue;
                 }
 
                 // Make sure room labels appear once and in the correct order
@@ -501,9 +498,6 @@ for (int floor = 0; floor < NUM_FLOORS; floor++)
         }
     }
 }
-    // Special project requirement:
-    // F1-R4 must contain two energy packs.
-    // The map file displays only one, so add the second here.
 
     int energyPackCount = 0;
 
@@ -539,56 +533,6 @@ for (int floor = 0; floor < NUM_FLOORS; floor++)
     return true;
 }
 
-
-
-
-bool parseNumber(const string& value, int& result)
-{
-    if (value.empty())
-    {
-        return false;
-    }
-
-    result = 0;
-
-    for (int i = 0; i < static_cast<int>(value.length()); i++)
-    {
-        if (value[i] < '0' || value[i] > '9')
-        {
-            return false;
-        }
-
-        int digit = value[i] - '0';
-
-        // Prevent integer overflow
-        if (result > (INT_MAX - digit) / 10)
-        {
-            return false;
-        }
-
-        result = result * 10 + digit;
-    }
-
-    return true;
-}
-bool parseYesNo(const string& value, bool& result)
-{
-    if (value == "YES")
-    {
-        result = true;
-        return true;
-    }
-
-    if (value == "NO")
-    {
-        result = false;
-        return true;
-    }
-
-    return false;
-}
-
-
 bool loadInitialState(const char* filename,
                       int& playerFloor, int& playerRoom,
                       int& energy, int& time, int& score,
@@ -599,10 +543,11 @@ bool loadInitialState(const char* filename,
     {
         return false;
     }
+
     if (inventory == nullptr || objectives == nullptr)
-{
-    return false;
-}
+    {
+        return false;
+    }
 
     ifstream inputFile(filename);
 
@@ -623,7 +568,7 @@ bool loadInitialState(const char* filename,
     score = INITIAL_SCORE;
 
     inventoryCount = 0;
-    emergencyTripsLeft = 3;
+    emergencyTripsLeft = 0;
 
     for (int i = 0; i < MAX_INVENTORY_CAPACITY; i++)
     {
@@ -635,40 +580,52 @@ bool loadInitialState(const char* filename,
         objectives[i] = false;
     }
 
+    // All item symbols that may be written in INITIAL_INVENTORY (same as state.h)
+    string validSymbols = "<)\\4*~;(!%$27^@&";
+
     string line;
 
-   while (getline(inputFile, line))
-{
-    char lineBuffer[MAX_LINE_LEN];
-
-    // Check whether the line is too long
-    if (line.length() >= MAX_LINE_LEN)
+    while (getline(inputFile, line))
     {
-        inputFile.close();
-        return false;
-    }
+        char lineBuffer[MAX_LINE_LEN];
 
-    // Copy characters into the character array
-    int i = 0;
+        // Check whether the line is too long
+        if (line.length() >= MAX_LINE_LEN)
+        {
+            inputFile.close();
+            return false;
+        }
 
-    while (line[i] != '\0')
-    {
-        lineBuffer[i] = line[i];
-        i++;
-    }
+        // Remove the invisible UTF-8 mark that some editors put at the file start
+        if (line.length() >= 3 &&
+            static_cast<unsigned char>(line[0]) == 0xEF &&
+            static_cast<unsigned char>(line[1]) == 0xBB &&
+            static_cast<unsigned char>(line[2]) == 0xBF)
+        {
+            line.erase(0, 3);
+        }
 
-    lineBuffer[i] = '\0';
+        // Copy characters into the character array
+        int i = 0;
 
-    // Remove unnecessary spaces
-    trimWhitespace(lineBuffer);
+        while (line[i] != '\0')
+        {
+            lineBuffer[i] = line[i];
+            i++;
+        }
 
-    line = lineBuffer;
+        lineBuffer[i] = '\0';
 
-    // Ignore empty lines
-    if (line.empty())
-    {
-        continue;
-    }
+        // Remove unnecessary spaces
+        trimWhitespace(lineBuffer);
+
+        line = lineBuffer;
+
+        // Ignore empty lines and comment lines
+        if (line.empty() || line[0] == '#')
+        {
+            continue;
+        }
 
         size_t colonPosition = line.find(':');
 
@@ -678,52 +635,116 @@ bool loadInitialState(const char* filename,
             return false;
         }
 
+        // Get the setting name before the colon
+        string key = line.substr(0, colonPosition);
 
-// Get the setting name before the colon
-string key = line.substr(0, colonPosition);
+        // Get the setting value after the colon
+        string value = line.substr(colonPosition + 1);
 
-// Get the setting value after the colon
-string value = line.substr(colonPosition + 1);
+        // Remove extra spaces from the key
+        i = 0;
 
-// Remove extra spaces from the key     
-i = 0;
+        while (key[i] != '\0')
+        {
+            lineBuffer[i] = key[i];
+            i++;
+        }
 
-while (key[i] != '\0')
-{
-    lineBuffer[i] = key[i];
-    i++;
-}
+        lineBuffer[i] = '\0';
 
-lineBuffer[i] = '\0';
+        trimWhitespace(lineBuffer);
+        key = lineBuffer;
 
-trimWhitespace(lineBuffer);
-key = lineBuffer;
+        // Remove extra spaces from the value
+        i = 0;
 
-// Remove extra spaces from the value
-i = 0;
+        while (value[i] != '\0')
+        {
+            lineBuffer[i] = value[i];
+            i++;
+        }
 
-while (value[i] != '\0')
-{
-    lineBuffer[i] = value[i];
-    i++;
-}
+        lineBuffer[i] = '\0';
 
-lineBuffer[i] = '\0';
+        trimWhitespace(lineBuffer);
+        value = lineBuffer;
 
-trimWhitespace(lineBuffer);
-value = lineBuffer;
+        // Make key and value upper-case, so "yes" and "YES" both work
+        for (int c = 0; c < static_cast<int>(key.length()); c++)
+        {
+            key[c] = static_cast<char>(toupper(static_cast<unsigned char>(key[c])));
+        }
+
+        for (int c = 0; c < static_cast<int>(value.length()); c++)
+        {
+            value[c] = static_cast<char>(toupper(static_cast<unsigned char>(value[c])));
+        }
+
+        // Read the value once, so every setting below can simply use the result.
+
+        // Settings that must contain a number
+        bool isNumberKey = (key == "INITIAL_ENERGY" ||
+                            key == "INITIAL_TIME" ||
+                            key == "INITIAL_SCORE" ||
+                            key == "MAX_ENERGY" ||
+                            key == "MAX_TIME");
 
         int number = 0;
+        bool numberOk = false;
+
+        if (isNumberKey && value.length() > 0 && value.length() <= 9)
+        {
+            // 1 to 9 digits only (this keeps the number inside the int range)
+            numberOk = true;
+
+            for (int d = 0; d < static_cast<int>(value.length()); d++)
+            {
+                if (value[d] < '0' || value[d] > '9')
+                {
+                    numberOk = false;
+                }
+                else
+                {
+                    number = number * 10 + (value[d] - '0');
+                }
+            }
+        }
+
+        // Settings that must contain YES or NO
+        bool isYesNoKey = (key == "PASSENGER_RESCUED" ||
+                           key == "CAT_RESCUED" ||
+                           key == "CABINET_UNLOCKED" ||
+                           key == "TRAIN_KEY_COLLECTED" ||
+                           key == "FUSE_INSTALLED" ||
+                           key == "LIFT_PASS_COLLECTED" ||
+                           key == "TRAIN_PREPARED" ||
+                           key == "PLAYER_AT_TRAIN");
+
         bool yesNoValue = false;
+        bool yesNoOk = false;
+
+        if (isYesNoKey)
+        {
+            if (value == "YES")
+            {
+                yesNoValue = true;
+                yesNoOk = true;
+            }
+            else if (value == "NO")
+            {
+                yesNoValue = false;
+                yesNoOk = true;
+            }
+        }
 
         // GAME_STATUS
         if (key == "GAME_STATUS")
         {
-             if (found[0])
-    {
-        inputFile.close();
-        return false;
-    }
+            if (found[0])
+            {
+                inputFile.close();
+                return false;
+            }
 
             if (value != "NOT_STARTED")
             {
@@ -734,23 +755,44 @@ value = lineBuffer;
             found[0] = true;
         }
 
-        // START_ROOM
+        // START_ROOM: PLAYER_SELECTS or a fixed room such as F3-R2
         else if (key == "START_ROOM")
         {
             if (found[1])
-    {
-        inputFile.close();
-        return false;
-    }  
-            if(value != "PLAYER_SELECTS")
             {
                 inputFile.close();
                 return false;
             }
 
-            // Zero means the player has not selected a room yet
-            playerFloor = 0;
-            playerRoom = 0;
+            if (value == "PLAYER_SELECTS")
+            {
+                // Zero means the player has not selected a room yet
+                playerFloor = 0;
+                playerRoom = 0;
+            }
+            else if (value.length() == 5 &&
+                     value[0] == 'F' && value[2] == '-' && value[3] == 'R' &&
+                     isdigit(static_cast<unsigned char>(value[1])) &&
+                     isdigit(static_cast<unsigned char>(value[4])))
+            {
+                int startFloor = value[1] - '0';
+                int startRoom = value[4] - '0';
+
+                if (startFloor < 1 || startFloor > NUM_FLOORS ||
+                    startRoom < 1 || startRoom > ROOMS_PER_FLOOR)
+                {
+                    inputFile.close();
+                    return false;
+                }
+
+                playerFloor = startFloor;
+                playerRoom = startRoom;
+            }
+            else
+            {
+                inputFile.close();
+                return false;
+            }
 
             found[1] = true;
         }
@@ -759,12 +801,12 @@ value = lineBuffer;
         else if (key == "INITIAL_ENERGY")
         {
             if (found[2])
-    {
-        inputFile.close();
-        return false;
-    }
-            if (!parseNumber(value, number) ||
-                number < 0 || number > MAX_ENERGY)
+            {
+                inputFile.close();
+                return false;
+            }
+
+            if (!numberOk || number > MAX_ENERGY)
             {
                 inputFile.close();
                 return false;
@@ -778,12 +820,12 @@ value = lineBuffer;
         else if (key == "INITIAL_TIME")
         {
             if (found[3])
-{
-    inputFile.close();
-    return false;
-}
-            if (!parseNumber(value, number) ||
-                number < 0 || number > MAX_TIME)
+            {
+                inputFile.close();
+                return false;
+            }
+
+            if (!numberOk || number > MAX_TIME)
             {
                 inputFile.close();
                 return false;
@@ -797,11 +839,12 @@ value = lineBuffer;
         else if (key == "INITIAL_SCORE")
         {
             if (found[4])
-{
-    inputFile.close();
-    return false;
-}
-            if (!parseNumber(value, number) || number > 520)
+            {
+                inputFile.close();
+                return false;
+            }
+
+            if (!numberOk || number > 520)
             {
                 inputFile.close();
                 return false;
@@ -811,15 +854,16 @@ value = lineBuffer;
             found[4] = true;
         }
 
-        // MAX_ENERGY
+        // MAX_ENERGY (only checked for a sensible value; config.h holds the real limit)
         else if (key == "MAX_ENERGY")
         {
             if (found[5])
-{
-    inputFile.close();
-    return false;
-}
-            if (!parseNumber(value, number) || number != MAX_ENERGY)
+            {
+                inputFile.close();
+                return false;
+            }
+
+            if (!numberOk || number == 0)
             {
                 inputFile.close();
                 return false;
@@ -828,15 +872,16 @@ value = lineBuffer;
             found[5] = true;
         }
 
-        // MAX_TIME
+        // MAX_TIME (only checked for a sensible value; config.h holds the real limit)
         else if (key == "MAX_TIME")
         {
             if (found[6])
-{
-    inputFile.close();
-    return false;
-}
-            if (!parseNumber(value, number) || number != MAX_TIME)
+            {
+                inputFile.close();
+                return false;
+            }
+
+            if (!numberOk || number == 0)
             {
                 inputFile.close();
                 return false;
@@ -845,21 +890,45 @@ value = lineBuffer;
             found[6] = true;
         }
 
-        // INITIAL_INVENTORY
+        // INITIAL_INVENTORY: NONE or item symbols separated by spaces or commas
         else if (key == "INITIAL_INVENTORY")
         {
             if (found[7])
-{
-    inputFile.close();
-    return false;
-}
-            if (value != "NONE")
             {
                 inputFile.close();
                 return false;
             }
 
-            inventoryCount = 0;
+            if (value.empty())
+            {
+                inputFile.close();
+                return false;
+            }
+
+            if (value != "NONE")
+            {
+                for (int s = 0; s < static_cast<int>(value.length()); s++)
+                {
+                    char symbol = value[s];
+
+                    if (symbol == ' ' || symbol == ',')
+                    {
+                        continue;
+                    }
+
+                    // Must be a real item symbol and the inventory must have space
+                    if (validSymbols.find(symbol) == string::npos ||
+                        inventoryCount >= MAX_INVENTORY_CAPACITY)
+                    {
+                        inputFile.close();
+                        return false;
+                    }
+
+                    inventory[inventoryCount] = symbol;
+                    inventoryCount++;
+                }
+            }
+
             found[7] = true;
         }
 
@@ -867,11 +936,12 @@ value = lineBuffer;
         else if (key == "PASSENGER_RESCUED")
         {
             if (found[8])
-{
-    inputFile.close();
-    return false;
-}
-            if (!parseYesNo(value, yesNoValue))
+            {
+                inputFile.close();
+                return false;
+            }
+
+            if (!yesNoOk)
             {
                 inputFile.close();
                 return false;
@@ -885,11 +955,12 @@ value = lineBuffer;
         else if (key == "CAT_RESCUED")
         {
             if (found[9])
-{
-    inputFile.close();
-    return false;
-}
-            if (!parseYesNo(value, yesNoValue))
+            {
+                inputFile.close();
+                return false;
+            }
+
+            if (!yesNoOk)
             {
                 inputFile.close();
                 return false;
@@ -899,7 +970,7 @@ value = lineBuffer;
             found[9] = true;
         }
 
-        // CLUES_COLLECTED
+        // CLUES_COLLECTED: NONE or the digits 4, 2, 7 separated by commas or spaces
         else if (key == "CLUES_COLLECTED")
         {
             if (found[10])
@@ -908,91 +979,63 @@ value = lineBuffer;
                 return false;
             }
 
-            if (value == "NONE")
+            if (value != "NONE")
             {
-                found[10] = true;
-            }
-            else if (value.empty())
-            {
-                inputFile.close();
-                return false;
-            }
-            else
-            {
-                bool clue4Found = false;
-                bool clue2Found = false;
-                bool clue7Found = false;
-                bool expectingDigit = true;
+                int cluesRead = 0;
 
-                for (int i = 0; i < static_cast<int>(value.length()); i++)
+                for (int c = 0; c < static_cast<int>(value.length()); c++)
                 {
-                    char current = value[i];
+                    char current = value[c];
 
-                    // Ignore spaces around the comma-separated values
-                    if (isspace(static_cast<unsigned char>(current)))
+                    if (current == ' ' || current == ',')
                     {
                         continue;
                     }
 
-                    if (expectingDigit)
+                    if (current == '4' && !objectives[OBJ_CLUE_4])
                     {
-                        if (current == '4' && !clue4Found)
-                        {
-                            objectives[OBJ_CLUE_4] = true;
-                            clue4Found = true;
-                        }
-                        else if (current == '2' && !clue2Found)
-                        {
-                            objectives[OBJ_CLUE_2] = true;
-                            clue2Found = true;
-                        }
-                        else if (current == '7' && !clue7Found)
-                        {
-                            objectives[OBJ_CLUE_7] = true;
-                            clue7Found = true;
-                        }
-                        else
-                        {
-                            inputFile.close();
-                            return false;
-                        }
-
-                        expectingDigit = false;
+                        objectives[OBJ_CLUE_4] = true;
+                        cluesRead++;
+                    }
+                    else if (current == '2' && !objectives[OBJ_CLUE_2])
+                    {
+                        objectives[OBJ_CLUE_2] = true;
+                        cluesRead++;
+                    }
+                    else if (current == '7' && !objectives[OBJ_CLUE_7])
+                    {
+                        objectives[OBJ_CLUE_7] = true;
+                        cluesRead++;
                     }
                     else
                     {
-                        if (current == ',')
-                        {
-                            expectingDigit = true;
-                        }
-                        else
-                        {
-                            inputFile.close();
-                            return false;
-                        }
+                        // Not a clue digit, or the same digit twice
+                        inputFile.close();
+                        return false;
                     }
                 }
 
-                // Reject a trailing comma or a value with no clue
-                if (expectingDigit)
+                // The value must contain at least one clue
+                if (cluesRead == 0)
                 {
                     inputFile.close();
                     return false;
                 }
-
-                found[10] = true;
             }
+
+            found[10] = true;
         }
 
-       // CABINET_UNLOCKED
+        // CABINET_UNLOCKED
         else if (key == "CABINET_UNLOCKED")
         {
             if (found[11])
-{
-    inputFile.close();
-    return false;
-}
-            if (!parseYesNo(value, yesNoValue))
+            {
+                inputFile.close();
+                return false;
+            }
+
+            if (!yesNoOk)
             {
                 inputFile.close();
                 return false;
@@ -1006,11 +1049,12 @@ value = lineBuffer;
         else if (key == "TRAIN_KEY_COLLECTED")
         {
             if (found[12])
-{
-    inputFile.close();
-    return false;
-}
-            if (!parseYesNo(value, yesNoValue))
+            {
+                inputFile.close();
+                return false;
+            }
+
+            if (!yesNoOk)
             {
                 inputFile.close();
                 return false;
@@ -1024,11 +1068,12 @@ value = lineBuffer;
         else if (key == "FUSE_INSTALLED")
         {
             if (found[13])
-{
-    inputFile.close();
-    return false;
-}
-            if (!parseYesNo(value, yesNoValue))
+            {
+                inputFile.close();
+                return false;
+            }
+
+            if (!yesNoOk)
             {
                 inputFile.close();
                 return false;
@@ -1042,11 +1087,12 @@ value = lineBuffer;
         else if (key == "LIFT_PASS_COLLECTED")
         {
             if (found[14])
-{
-    inputFile.close();
-    return false;
-}
-            if (!parseYesNo(value, yesNoValue))
+            {
+                inputFile.close();
+                return false;
+            }
+
+            if (!yesNoOk)
             {
                 inputFile.close();
                 return false;
@@ -1060,11 +1106,12 @@ value = lineBuffer;
         else if (key == "TRAIN_PREPARED")
         {
             if (found[15])
-{
-    inputFile.close();
-    return false;
-}
-            if (!parseYesNo(value, yesNoValue))
+            {
+                inputFile.close();
+                return false;
+            }
+
+            if (!yesNoOk)
             {
                 inputFile.close();
                 return false;
@@ -1078,11 +1125,12 @@ value = lineBuffer;
         else if (key == "PLAYER_AT_TRAIN")
         {
             if (found[16])
-{
-    inputFile.close();
-    return false;
-}
-            if (!parseYesNo(value, yesNoValue))
+            {
+                inputFile.close();
+                return false;
+            }
+
+            if (!yesNoOk)
             {
                 inputFile.close();
                 return false;
@@ -1149,7 +1197,6 @@ bool validateStartingRoom(int startFloor, int startRoom,
         return false;
     }
 
-    // Check that every horizontal connection contains a valid symbol
     for (int floor = 0; floor < NUM_FLOORS; floor++)
     {
         for (int connection = 0;
@@ -1168,12 +1215,6 @@ bool validateStartingRoom(int startFloor, int startRoom,
             }
         }
     }
-
-    // This BFS checks map connectivity only:
-    // locked doors and Lift 2 are treated as available connections.
-    // It does not check inventory or game objectives.
-
-    // Remember which rooms have been visited
     bool visited[NUM_FLOORS][ROOMS_PER_FLOOR] = {false};
 
     // Queue to store rooms waiting to be checked
@@ -1191,10 +1232,6 @@ bool validateStartingRoom(int startFloor, int startRoom,
     // Mark starting room as visited
     visited[startFloor - 1][startRoom - 1] = true;
 
-    // Each room is added only once because it is marked visited.
-    // Therefore the queue can hold at most TOTAL_ROOMS rooms.
-
-    // Continue while the queue is not empty
     while (front < rear)
     {
         // Take the next room from the queue
@@ -1317,25 +1354,31 @@ bool validateStartingRoom(int startFloor, int startRoom,
             }
         }
 
-        // Lift 1: F1-R3 <-> F2-R3
-        if (currentFloor == 1 && currentRoom == 3)
+        // Lift 1: rooms 2 and 3 of floor 1 <-> rooms 2 and 3 of floor 2
+        if (currentFloor == 1 && (currentRoom == 2 || currentRoom == 3))
         {
-            if (visited[1][2] == false)
+            for (int liftRoom = 2; liftRoom <= 3; liftRoom++)
             {
-                visited[1][2] = true;
-                queueFloor[rear] = 2;
-                queueRoom[rear] = 3;
-                rear++;
+                if (visited[1][liftRoom - 1] == false)
+                {
+                    visited[1][liftRoom - 1] = true;
+                    queueFloor[rear] = 2;
+                    queueRoom[rear] = liftRoom;
+                    rear++;
+                }
             }
         }
-        else if (currentFloor == 2 && currentRoom == 3)
+        else if (currentFloor == 2 && (currentRoom == 2 || currentRoom == 3))
         {
-            if (visited[0][2] == false)
+            for (int liftRoom = 2; liftRoom <= 3; liftRoom++)
             {
-                visited[0][2] = true;
-                queueFloor[rear] = 1;
-                queueRoom[rear] = 3;
-                rear++;
+                if (visited[0][liftRoom - 1] == false)
+                {
+                    visited[0][liftRoom - 1] = true;
+                    queueFloor[rear] = 1;
+                    queueRoom[rear] = liftRoom;
+                    rear++;
+                }
             }
         }
 
@@ -1460,4 +1503,3 @@ const char* getEntityName(char entitySymbol)
             return "Unknown Entity";
     }
 }
-

@@ -11,9 +11,6 @@
 #include <cctype>
 using namespace std;
 
-static const char CONN_STAIRS = 'S';
-static const char CONN_LIFT1 = '1';
-static const char CONN_LIFT2 = '2';
 
 // Emergency Access Card: number of emergency trips on Lift 2
 static const int EMERGENCY_TRIPS_GIVEN = 3;

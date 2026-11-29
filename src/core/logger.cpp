@@ -872,9 +872,10 @@ void writeGameSummaryReport(const char* filename,
              << endl;
     }
     else if (victory &&
-             (remainingEnergy <= 0 || remainingTime <= 0))
+             (remainingEnergy < 0 || remainingTime < 0))
     {
-        file << "INCONSISTENT (victory with no Energy or Time left)"
+        // Exactly 0 is allowed: the winning move may use the last point.
+        file << "INCONSISTENT (victory with negative Energy or Time)"
              << endl;
     }
     else

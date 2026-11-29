@@ -1,4 +1,3 @@
-
 #include "viewer_iface.h"
 #include "level.h"
 #include "util.h"
@@ -262,8 +261,8 @@ void renderAsciiBuilding(int playerFloor, int playerRoom)
     // Connections between rooms on each floor
     const char* links[NUM_FLOORS + 1][ROOMS_PER_FLOOR - 1] = {
         { "",  "",  "" },
-        { "W", "",  "D" },
-        { "D", "",  "D" },
+        { "W", "L1", "D" },
+        { "D", "L1", "D" },
         { "L", "W", "D" },
         { "W", "#", "D" },
         { "D", "D", "W" }
@@ -329,8 +328,7 @@ void renderAsciiBuilding(int playerFloor, int playerRoom)
     cout << endl;
     cout << " D = Door    W = Window    L = Locked door (needs Master Key)" << endl;
     cout << " # = Solid wall (no passage)" << endl;
-    cout << " L1 = Lift 1 (connects room 3 on floors 1 and 2)" << endl;
-    cout << " L2 = Lift 2 (room 4 of floors 2, 4 and 5)" << endl;
+    cout << " L1 = Lift 1 (links rooms 2-3 of floor 1 with rooms 2-3 of floor 2)" << endl;    cout << " L2 = Lift 2 (room 4 of floors 2, 4 and 5)" << endl;
     cout << " S1, S2, S3 = Staircases (room 1): S1 F1-F2, S2 F2-F3, S3 F4-F5" << endl;
 
     if (playerFloor < 1 || playerFloor > NUM_FLOORS ||
