@@ -3,7 +3,6 @@
 
 #include "state.h"
 
-// State Persistence using primitive variables
 bool saveGameStateToFile(const char* filename,
                          int playerFloor, int playerRoom,
                          int energy, int time, int score,

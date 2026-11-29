@@ -3,36 +3,36 @@
 
 #include "config.h"
 
-// Connection Type Constants (Stored in char or int 2D matrices)
+// connection types stored in the horizontal-connection matrix
 const char CONN_NONE        = ' ';
-const char CONN_DOOR        = 'D'; // Ordinary door
-const char CONN_WINDOW      = 'W'; // Window traversal
-const char CONN_LOCKED_DOOR = 'L'; // Locked door (requires Master Key)
-const char CONN_SOLID_WALL  = '#'; // Wall partition (impassable)
-const char CONN_STAIRS = 'S';
-const char CONN_LIFT1  = '1';
-const char CONN_LIFT2  = '2';
+const char CONN_DOOR        = 'D';
+const char CONN_WINDOW      = 'W';
+const char CONN_LOCKED_DOOR = 'L';
+const char CONN_SOLID_WALL  = '#';
+const char CONN_STAIRS      = 'S';
+const char CONN_LIFT1       = '1';
+const char CONN_LIFT2       = '2';
 
-// Entity / Item Character Symbols (Stored in 2D/3D char arrays)
+// entity / item symbols used in the room-entity arrays
 const char ENT_NONE             = ' ';
-const char ENT_MASTER_KEY       = '<'; // Master Key
-const char ENT_ENERGY_PACK      = ')'; // Energy Pack
-const char ENT_EMERGENCY_TOOLKIT= '\\';// Emergency Toolkit
-const char ENT_CLUE_4           = '4'; // Clue Digit 4
-const char ENT_FUSE             = '*'; // Fuse
-const char ENT_CAT              = '~'; // Stranded Cat
-const char ENT_CONTROL_PANEL    = ';'; // Control Panel Terminal
-const char ENT_LIFT_PASS        = '('; // Lift Pass
-const char ENT_PASSENGER        = '!'; // Stranded Passenger
-const char ENT_MEDICAL_KIT      = '%'; // Medical Kit
-const char ENT_EMERGENCY_CARD   = '$'; // Emergency Access Card
-const char ENT_CLUE_2           = '2'; // Clue Digit 2
-const char ENT_CLUE_7           = '7'; // Clue Digit 7
-const char ENT_CABINET_TRAIN_KEY= '^'; // Cabinet / Train Key
-const char ENT_CAT_CARRIER      = '@'; // Cat Carrier
-const char ENT_OBSERVATION_TOKEN= '&'; // Observation Token
+const char ENT_MASTER_KEY       = '<';
+const char ENT_ENERGY_PACK      = ')';
+const char ENT_EMERGENCY_TOOLKIT= '\\';
+const char ENT_CLUE_4           = '4';
+const char ENT_FUSE             = '*';
+const char ENT_CAT              = '~';
+const char ENT_CONTROL_PANEL    = ';';
+const char ENT_LIFT_PASS        = '(';
+const char ENT_PASSENGER        = '!';
+const char ENT_MEDICAL_KIT      = '%';
+const char ENT_EMERGENCY_CARD   = '$';
+const char ENT_CLUE_2           = '2';
+const char ENT_CLUE_7           = '7';
+const char ENT_CABINET_TRAIN_KEY= '^';
+const char ENT_CAT_CARRIER      = '@';
+const char ENT_OBSERVATION_TOKEN= '&';
 
-// Index Constants for Parallel Objective Booleans
+// indices into the objectives[] boolean array
 const int OBJ_MASTER_KEY        = 0;
 const int OBJ_CLUE_4            = 1;
 const int OBJ_CLUE_2            = 2;

@@ -2,9 +2,6 @@
 #include "switches.h"
 #include "util.h"
 
-
-
-// Maximum possible score
 static const int MAX_SCORE =
     SCORE_KEY_COLLECT +
     3 * SCORE_CLUE_FOUND +
@@ -23,57 +20,34 @@ bool isDirectlyConnected(int fromF, int fromR, int toF, int toR,
 {
     outConnType = CONN_NONE;
 
-    // Validate floor and room numbers
     if (fromF < 1 || fromF > NUM_FLOORS ||
         toF < 1 || toF > NUM_FLOORS ||
         fromR < 1 || fromR > ROOMS_PER_FLOOR ||
         toR < 1 || toR > ROOMS_PER_FLOOR)
-    {
         return false;
-    }
 
-    // A room cannot connect to itself
-    if (fromF == toF && fromR == toR)
-    {
-        return false;
-    }
+    if (fromF == toF && fromR == toR) return false;
 
-    // Check horizontal connections
+    // horizontal (same floor, adjacent rooms)
     if (fromF == toF)
     {
-        if (horizontalConn == nullptr)
-        {
-            return false;
-        }
+        if (horizontalConn == nullptr) return false;
 
-        int connectionIndex;
+        int idx;
+        if (toR == fromR + 1)      idx = fromR - 1;
+        else if (toR == fromR - 1) idx = toR - 1;
+        else return false;
 
-        if (toR == fromR + 1)
-        {
-            connectionIndex = fromR - 1;
-        }
-        else if (toR == fromR - 1)
-        {
-            connectionIndex = toR - 1;
-        }
-        else
-        {
-            return false;
-        }
-
-        outConnType = horizontalConn[fromF - 1][connectionIndex];
-
-        if (outConnType == CONN_NONE ||
-            outConnType == CONN_SOLID_WALL)
+        outConnType = horizontalConn[fromF - 1][idx];
+        if (outConnType == CONN_NONE || outConnType == CONN_SOLID_WALL)
         {
             outConnType = CONN_NONE;
             return false;
         }
-
         return true;
     }
 
-    // Check stairs
+    // stairs: S1 F1-R1 <-> F2-R1, S2 F2-R1 <-> F3-R1, S3 F4-R1 <-> F5-R1
     if ((fromF == 1 && fromR == 1 && toF == 2 && toR == 1) ||
         (fromF == 2 && fromR == 1 && toF == 1 && toR == 1) ||
         (fromF == 2 && fromR == 1 && toF == 3 && toR == 1) ||
@@ -85,22 +59,22 @@ bool isDirectlyConnected(int fromF, int fromR, int toF, int toR,
         return true;
     }
 
-       // Check Lift 1: rooms 2 and 3 of floor 1 <-> rooms 2 and 3 of floor 2
-    bool bothInLift1Rooms = (fromR == 2 || fromR == 3) &&
-                            (toR == 2 || toR == 3);
-
-    if (bothInLift1Rooms &&
+    // Lift 1: rooms 2-3 on floors 1-2
+    bool bothLift1Rooms = (fromR == 2 || fromR == 3) && (toR == 2 || toR == 3);
+    if (bothLift1Rooms &&
         ((fromF == 1 && toF == 2) || (fromF == 2 && toF == 1)))
     {
         outConnType = CONN_LIFT1;
         return true;
     }
 
-    // Check Lift 2
+    // Lift 2: room 4 on floors 2, 4, 5
     if ((fromF == 2 && fromR == 4 && toF == 4 && toR == 4) ||
         (fromF == 4 && fromR == 4 && toF == 2 && toR == 4) ||
         (fromF == 4 && fromR == 4 && toF == 5 && toR == 4) ||
-        (fromF == 5 && fromR == 4 && toF == 4 && toR == 4))
+        (fromF == 5 && fromR == 4 && toF == 4 && toR == 4) ||
+        (fromF == 2 && fromR == 4 && toF == 5 && toR == 4) ||
+        (fromF == 5 && fromR == 4 && toF == 2 && toR == 4))
     {
         outConnType = CONN_LIFT2;
         return true;
@@ -110,230 +84,102 @@ bool isDirectlyConnected(int fromF, int fromR, int toF, int toR,
 }
 
 bool canTraverse(int targetFloor, int targetRoom, char connType,
-                 const char inventory[MAX_INVENTORY_CAPACITY],
-                 int inventoryCount,
-                 int emergencyTripsLeft,
-                 bool lift2Operational)
+                 const char inventory[MAX_INVENTORY_CAPACITY], int inventoryCount,
+                 int emergencyTripsLeft, bool lift2Operational)
 {
-    // Validate destination
     if (targetFloor < 1 || targetFloor > NUM_FLOORS ||
         targetRoom < 1 || targetRoom > ROOMS_PER_FLOOR)
-    {
         return false;
-    }
 
-    // Validate inventory
-    if (inventory == nullptr ||
-        inventoryCount < 0 ||
+    if (inventory == nullptr || inventoryCount < 0 ||
         inventoryCount > MAX_INVENTORY_CAPACITY)
-    {
         return false;
-    }
 
-    // Ordinary door
-    if (connType == CONN_DOOR)
-    {
+    if (connType == CONN_DOOR || connType == CONN_WINDOW || connType == CONN_STAIRS)
         return true;
-    }
 
-    // Window
-    if (connType == CONN_WINDOW)
-    {
-        return true;
-    }
-
-    // Locked door requires Master Key
+    // locked door between F3-R1 and F3-R2 needs Master Key
     if (connType == CONN_LOCKED_DOOR)
-    {
         return unlockFloor3Door(inventory, inventoryCount);
-    }
 
-    // Stairs
-    if (connType == CONN_STAIRS)
-    {
-        return true;
-    }
-
-    // Lift 1 connects floors 1 and 2 at room 3
+    // Lift 1: always works between floors 1-2
     if (connType == CONN_LIFT1)
     {
-        if (targetRoom != 2 && targetRoom != 3)        {
-            return false;
-        }
-
-        if (targetFloor == 1)
-        {
-            return canUseLift1(1, 2);
-        }
-
-        if (targetFloor == 2)
-        {
-            return canUseLift1(2, 1);
-        }
-
+        if (targetRoom != 2 && targetRoom != 3) return false;
+        if (targetFloor == 1) return canUseLift1(2, 1);
+        if (targetFloor == 2) return canUseLift1(1, 2);
         return false;
     }
 
-    // Lift 2 connects floors 2, 4 and 5 at room 4
+    // Lift 2: needs Fuse installed + Lift Pass, or emergency trips
     if (connType == CONN_LIFT2)
     {
-        if (targetRoom != 4)
-        {
-            return false;
-        }
+        if (targetRoom != 4) return false;
 
+        // We just need any valid pair of connected floors;
+        // isDirectlyConnected already verified the floor pair is valid
         if (targetFloor == 2)
-        {
-            return canUseLift2(2, 4, lift2Operational,
-                               emergencyTripsLeft);
-        }
-
+            return canUseLift2(4, 2, lift2Operational, emergencyTripsLeft);
         if (targetFloor == 4)
-        {
-            return canUseLift2(4, 2, lift2Operational,
-                               emergencyTripsLeft);
-        }
-
+            return canUseLift2(2, 4, lift2Operational, emergencyTripsLeft);
         if (targetFloor == 5)
-        {
-            return canUseLift2(5, 2, lift2Operational,
-                               emergencyTripsLeft);
-        }
-
+            return canUseLift2(4, 5, lift2Operational, emergencyTripsLeft);
         return false;
     }
 
-    // Unknown connection type
     return false;
 }
 
-
-void applyResourceDelta(int& energy, int& time,
-                        int deltaEnergy, int deltaTime)
+void applyResourceDelta(int& energy, int& time, int deltaEnergy, int deltaTime)
 {
     energy = clampInt(energy + deltaEnergy, 0, MAX_ENERGY);
-
-    time = clampInt(time + deltaTime, 0, MAX_TIME);
+    time   = clampInt(time + deltaTime, 0, MAX_TIME);
 }
-
-
-
 
 void applyScoreDelta(int& score, int deltaScore)
 {
     score = clampInt(score + deltaScore, 0, MAX_SCORE);
 }
 
-
-
-bool hasItem(const char inventory[MAX_INVENTORY_CAPACITY],
-             int inventoryCount, char itemSymbol)
+bool hasItem(const char inventory[MAX_INVENTORY_CAPACITY], int inventoryCount, char itemSymbol)
 {
-    if (inventory == nullptr)
-    {
-        return false;
-    }
-
-    if (inventoryCount < 0 ||
-        inventoryCount > MAX_INVENTORY_CAPACITY)
-    {
-        return false;
-    }
-
-    if (itemSymbol == ENT_NONE)
-    {
-        return false;
-    }
+    if (inventory == nullptr) return false;
+    if (inventoryCount < 0 || inventoryCount > MAX_INVENTORY_CAPACITY) return false;
+    if (itemSymbol == ENT_NONE) return false;
 
     for (int i = 0; i < inventoryCount; i++)
-    {
-        if (inventory[i] == itemSymbol)
-        {
-            return true;
-        }
-    }
-
+        if (inventory[i] == itemSymbol) return true;
     return false;
 }
-bool addItem(char inventory[MAX_INVENTORY_CAPACITY],
-             int& inventoryCount, char itemSymbol)
+
+bool addItem(char inventory[MAX_INVENTORY_CAPACITY], int& inventoryCount, char itemSymbol)
 {
-    if (inventory == nullptr)
-    {
-        return false;
-    }
-
-    if (inventoryCount < 0 ||
-        inventoryCount > MAX_INVENTORY_CAPACITY)
-    {
-        return false;
-    }
-
-    if (itemSymbol == ENT_NONE)
-    {
-        return false;
-    }
-
-    // Check whether inventory is full
-    if (inventoryCount == MAX_INVENTORY_CAPACITY)
-    {
-        return false;
-    }
+    if (inventory == nullptr) return false;
+    if (inventoryCount < 0 || inventoryCount > MAX_INVENTORY_CAPACITY) return false;
+    if (itemSymbol == ENT_NONE) return false;
+    if (inventoryCount == MAX_INVENTORY_CAPACITY) return false;
 
     inventory[inventoryCount] = itemSymbol;
     inventoryCount++;
-
     return true;
 }
 
-bool removeItem(char inventory[MAX_INVENTORY_CAPACITY],
-                int& inventoryCount, char itemSymbol)
+bool removeItem(char inventory[MAX_INVENTORY_CAPACITY], int& inventoryCount, char itemSymbol)
 {
-    if (inventory == nullptr)
-    {
-        return false;
-    }
+    if (inventory == nullptr) return false;
+    if (inventoryCount < 0 || inventoryCount > MAX_INVENTORY_CAPACITY) return false;
+    if (itemSymbol == ENT_NONE) return false;
 
-    if (inventoryCount < 0 ||
-        inventoryCount > MAX_INVENTORY_CAPACITY)
-    {
-        return false;
-    }
-
-    if (itemSymbol == ENT_NONE)
-    {
-        return false;
-    }
-
-    // Find the item
-    int itemPosition = -1;
-
+    int pos = -1;
     for (int i = 0; i < inventoryCount; i++)
     {
-        if (inventory[i] == itemSymbol)
-        {
-            itemPosition = i;
-            break;
-        }
+        if (inventory[i] == itemSymbol) { pos = i; break; }
     }
+    if (pos == -1) return false;
 
-    // Item was not found
-    if (itemPosition == -1)
-    {
-        return false;
-    }
-
-    // Shift remaining items one position to the left
-    for (int i = itemPosition; i < inventoryCount - 1; i++)
-    {
+    for (int i = pos; i < inventoryCount - 1; i++)
         inventory[i] = inventory[i + 1];
-    }
-
-    // Reduce inventory count
     inventoryCount--;
-
-    // Clear the unused position
     inventory[inventoryCount] = ENT_NONE;
-
     return true;
 }

@@ -3,7 +3,6 @@
 
 #include "state.h"
 
-// Lifecycle controllers using primitive variables
 void runSimulation(int& playerFloor, int& playerRoom,
                    int& energy, int& time, int& score,
                    char inventory[MAX_INVENTORY_CAPACITY], int& inventoryCount,

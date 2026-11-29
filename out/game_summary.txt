@@ -3,19 +3,18 @@
 ===========================================
 
 FINAL RESULT
-  Result           : DEFEAT
-  Reason           : Time reached 0
-  Final score      : 270 / 520
-  Remaining energy : 14
+  Result           : VICTORY
+  Final score      : 520 / 520
+  Remaining energy : 19
   Remaining time   : 0
 
 OBJECTIVE CHECKLIST
   [X] Master Key collected              (+10)
-  [ ] Clue digit 4 found                (+10)
+  [X] Clue digit 4 found                (+10)
   [X] Clue digit 2 found                (+10)
   [X] Clue digit 7 found                (+10)
-  [ ] Cabinet unlocked (code 427)       (+30)
-  [ ] Train Key acquired                (+10)
+  [X] Cabinet unlocked (code 427)       (+30)
+  [X] Train Key acquired                (+10)
   [X] Fuse collected
   [X] Fuse installed at Control Panel   (+20)
   [X] Lift Pass collected               (+20)
@@ -23,14 +22,14 @@ OBJECTIVE CHECKLIST
   [X] Injured passenger rescued         (+100)
   [X] Cat Carrier collected
   [X] Cat secured                       (+100)
-  [ ] Train prepared and boarded        (+100)
-  [ ] Full mission victory bonus        (+100)
+  [X] Train prepared and boarded        (+100)
+  [X] Full mission victory bonus        (+100)
 
-  Objectives completed : 10 / 14
+  Objectives completed : 14 / 14
 
 SESSION AUDIT
-  Score expected from the objectives : 270
-  Score reported by the game         : 270
+  Score expected from the objectives : 520
+  Score reported by the game         : 520
   Score check     : PASSED
   Resource check  : PASSED (Energy and Time are within their valid limits)
   Result check    : PASSED

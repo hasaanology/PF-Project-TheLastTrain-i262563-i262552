@@ -3,7 +3,6 @@
 
 #include "state.h"
 
-// Access control & puzzle validation without structs
 bool canUseLift1(int fromFloor, int toFloor);
 bool canUseLift2(int fromFloor, int toFloor, bool lift2Operational, int emergencyTripsLeft);
 
